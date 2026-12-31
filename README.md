@@ -2,7 +2,7 @@
 
 Ett enkelt plattformsspel i pixelgrafik för små barn. Spelas i webbläsaren på iPad, iPhone eller dator.
 
-**Spela:** https://claude.ai/artifact/4jEksrK4KjqsuaGAdrkA6L (kräver inloggning)
+**Spela:** https://patricktegnefur.github.io/nilosadventure/
 
 ## Så är det uppbyggt
 
@@ -15,4 +15,4 @@ Hela spelet är en enda fil, `index.html`. All grafik ritas i koden, så det fin
 
 1. Ändra `index.html` och provspela.
 2. Spara ändringen här i repot.
-3. Publicera filen på samma länk som ovan. Länken uppdateras inte av sig själv när repot ändras.
+3. När ändringen ligger på `main` uppdateras spelsidan av sig själv efter någon minut. Versionen i Claude publiceras separat.
