@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Nilos äventyr</title>
-<meta name="claude:search" content="A gentle side-scrolling pixel art platform game for small children, in the spirit of classic jump and run games. A blond boy in a pink hoodie walks and jumps past logs, bouncy jelly blobs and ponds with a black cat, towards a crawling little sister at a red cottage, collecting dog bone treats and the letters N I L O that make him grow big and strong. A second level is a sunny beach with crabs and sandcastles, where the parents in black glasses wait. Three big touch buttons, no way to lose. Pink and blue sky, soft forest.">
+<meta name="claude:search" content="A gentle side-scrolling pixel art platform game for small children, in the spirit of classic jump and run games. A blond boy in a pink hoodie walks and jumps past logs, bouncy jelly blobs and ponds with a black cat, towards a crawling little sister at a red cottage, collecting dog bone treats and the letters N I L O that make him grow big and strong. A second level is a sunny beach with crabs and sandcastles, where the parents in black glasses wait. Three big touch buttons or a game controller, no way to lose. Pink and blue sky, soft forest.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@700&display=swap">
 <style>
@@ -34,6 +34,11 @@ h1{margin:0;font:700 clamp(38px,11vmin,92px)/1 "Pixelify Sans",ui-rounded,system
 @media(prefers-reduced-motion:reduce){.big{animation:none}}
 @media(orientation:portrait) and (max-width:700px){#title{padding-top:78px;gap:26px}#end{top:92px}}
 @media(max-height:420px){#title{gap:22px}}
+/* handkontroll: pekknapparna tonas bort tills någon rör skärmen */
+.pad-on .pad{opacity:0}
+.big.pick{outline:7px solid #ffe25c;outline-offset:6px}
+#ctl{position:fixed;right:76px;top:14px;width:48px;height:48px;display:grid;place-items:center;border-radius:26%;background:#ffffffd9;color:#5b1b45;box-shadow:0 0 0 3px #5b1b45}
+#ctl svg{width:68%;fill:currentColor;shape-rendering:crispEdges}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -43,6 +48,7 @@ h1{margin:0;font:700 clamp(38px,11vmin,92px)/1 "Pixelify Sans",ui-rounded,system
 <button id="right" class="pad" aria-label="Gå åt höger" hidden><svg viewBox="0 0 12 12"><path d="M5 1H3v10h2v-1h1V9h1V8h1V7h1V5H8V4H7V3H6V2H5z"/></svg></button>
 <button id="jump" class="pad" aria-label="Hoppa" hidden><svg viewBox="0 0 12 12"><path d="M5 1h2v1h1v1h1v1h1v1h1v2H8v4H4V7H1V5h1V4h1V3h1V2h1z"/></svg></button>
 <button id="snd" aria-label="Ljud av eller på" aria-pressed="true"><svg viewBox="0 0 12 12"><path d="M1 4h2V3h1V2h1V1h1v10H5v-1H4V9H3V8H1z"/><path id="wav" d="M7 4h1v4H7zM9 2h1v8H9z"/></svg></button>
+<div id="ctl" role="img" aria-label="Handkontroll ansluten" hidden><svg viewBox="0 0 16 10"><path fill-rule="evenodd" d="M2 1h12v1h1v1h1v5h-1v1h-3V8H4v1H1V8H0V3h1V2h1zM4 3v1H3v1h1v1h1V5h1V4H5V3zM11 3v1h1V3zM12 5v1h1V5zM10 5v1h1V5z"/></svg></div>
 <div id="title"><h1>Nilos äventyr</h1><div class="row"><button id="l1" class="big" aria-label="Spela bana 1, skogen"><b>1</b></button><button id="l2" class="big blue" aria-label="Spela bana 2, stranden"><b>2</b></button></div></div>
 <div id="end" class="row" hidden><button id="again" class="big" aria-label="Spela igen"><svg viewBox="0 0 12 12"><path d="M4 1h4v1h1v1h1V1h1v5H6V5h2V4H7V3H5v1H4v1H3v2h1v1h1v1h2V8h1V7h2v2H9v1H8v1H4v-1H3V9H2V8H1V4h1V3h1V2h1z"/></svg></button><button id="next" class="big blue" aria-label="Nästa bana"><b>2</b></button></div>
 
@@ -479,17 +485,38 @@ const showSnd=()=>{ $('wav').style.display=sound?'':'none'; $('snd').setAttribut
 
 /* ============================================================
    7. KNAPPAR: vänster halva av skärmen går, höger halva hoppar
+   Handkontroll: styrkorset går, alla andra knappar hoppar. Två sätt fungerar:
+   - som spelkontroll (8BitDo Micro i läge S), läses i readPad()
+   - som tangentbord (8BitDo Micro i läge K), då skickar den bokstäverna i PADKEYS
    ============================================================ */
 const keys={left:0,right:0,jump:0}, touch=new Map(); let jumpBuf=0;
 function zone(x){ if(x>innerWidth*.55) return 'jump'; const a=$('left').getBoundingClientRect(), b=$('right').getBoundingClientRect(); return x<(a.right+b.left)/2?'left':'right'; }
-function sync(){ for(const k of ['left','right','jump']){ const on=kb.has(k)||[...touch.values()].includes(k); keys[k]=on; $(k).classList.toggle('on',on); } }
-const kb=new Set(), KM={ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',ArrowUp:'jump',KeyW:'jump',Space:'jump'};
-addEventListener('pointerdown',e=>{ if(mode!=='play'||e.target.closest('#snd')) return; const z=zone(e.clientX); touch.set(e.pointerId,z); if(z==='jump') jumpBuf=.18; sync(); });
+function sync(){ for(const k of ['left','right','jump']){ const on=kb.has(k)||pad.has(k)||[...touch.values()].includes(k); keys[k]=on; $(k).classList.toggle('on',on); } }
+const kb=new Set(), pad=new Set();
+const PADKEYS={KeyE:'left',KeyF:'right',KeyG:'jump',KeyJ:'jump',KeyH:'jump',KeyI:'jump',KeyK:'jump',KeyL:'jump',KeyM:'jump',KeyR:'jump'};
+const KM={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'jump',Space:'jump',...PADKEYS};
+// startskärm och målskärm: styrkorset väljer knapp, en hoppknapp trycker på den
+const menu=()=>mode==='title'?['l1','l2']:!$('end').hidden?['again','next']:null;
+let pick=0; const showPick=on=>{ const m=menu(); for(const b of ['l1','l2','again','next']) $(b).classList.toggle('pick',!!(on&&m&&m[pick]===b)); };
+function press(k){ // en knapp på kontrollen eller tangentbordet trycks ner
+  if(mode==='play'){ if(k==='jump') jumpBuf=.18; return; }
+  const m=menu(); if(!m) return; if(k==='jump'){ if($(m[pick]).classList.contains('pick')) $(m[pick]).click(); else showPick(true); } else { pick=k==='left'?0:1; showPick(true); } }
+const usePad=on=>{ document.body.classList.toggle('pad-on',on); if(on) $('ctl').hidden=false; };
+function readPad(){
+  let list=[]; try{ list=[...(navigator.getGamepads?.()||[])].filter(p=>p&&p.connected); }catch(e){ return; } // sidan kan sakna tillåtelse
+  const now=new Set(); if(list.length) $('ctl').hidden=false;
+  for(const p of list){ const b=i=>!!p.buttons[i]?.pressed, x=p.axes[0]||0, h=p.mapping==='standard'?9:p.axes[9]??9;
+    if(b(14)||x<-.5||h>.35&&h<1.1) now.add('left'); if(b(15)||x>.5||h>-.8&&h<-.1) now.add('right');
+    for(let i=0;i<8;i++) if(b(i)) now.add('jump'); }
+  if(now.has('left')&&now.has('right')){ now.delete('left'); now.delete('right'); }
+  let ch=now.size!==pad.size; for(const k of now) if(!pad.has(k)) ch=true; if(!ch) return;
+  const fresh=[...now].filter(k=>!pad.has(k)); pad.clear(); now.forEach(k=>pad.add(k)); if(fresh.length) usePad(true); fresh.forEach(press); sync(); }
+addEventListener('pointerdown',e=>{ usePad(false); showPick(false); if(mode!=='play'||e.target.closest('#snd')) return; const z=zone(e.clientX); touch.set(e.pointerId,z); if(z==='jump') jumpBuf=.18; sync(); });
 addEventListener('pointermove',e=>{ if(!touch.has(e.pointerId)||touch.get(e.pointerId)==='jump') return; const z=zone(e.clientX); if(z!=='jump'){ touch.set(e.pointerId,z); sync(); } });
 for(const t of ['pointerup','pointercancel']) addEventListener(t,e=>{ if(t==='pointerup') wake(); touch.delete(e.pointerId); sync(); });
-addEventListener('keydown',e=>{ const k=KM[e.code]; if(!k||mode!=='play') return; if(e.code==='Space'||e.code.startsWith('Arrow')) e.preventDefault(); if(k==='jump'&&!e.repeat) jumpBuf=.18; kb.add(k); sync(); });
-addEventListener('keyup',e=>{ kb.delete(KM[e.code]); sync(); });
-const letGo=()=>{ touch.clear(); kb.clear(); sync(); };
+addEventListener('keydown',e=>{ const k=KM[e.code]; if(!k||e.metaKey||e.ctrlKey||e.altKey) return; e.preventDefault(); wake(); if(PADKEYS[e.code]) usePad(true); held.add(e.code); kb.add(k); if(!e.repeat) press(k); sync(); });
+const held=new Set(); addEventListener('keyup',e=>{ held.delete(e.code); const k=KM[e.code]; if(k&&![...held].some(c=>KM[c]===k)) kb.delete(k); sync(); });
+const letGo=()=>{ touch.clear(); kb.clear(); held.clear(); sync(); };
 addEventListener('blur',letGo);
 document.addEventListener('visibilitychange',()=>{ letGo(); if(ac){ if(document.hidden) ac.suspend(); else ac.resume().catch(()=>{}); } });
 // stoppa zoom, markering och studs i Safari
@@ -524,7 +551,7 @@ function reset(x=START_X,c=0){
 }
 const burst=(x,y,k,s,c)=>{ for(let i=0;i<k;i++) parts.push({x,y,vx:(Math.random()-.5)*150,vy:-60-Math.random()*130,g:380,l:.7+Math.random()*.4,s,c:Array.isArray(c)?c[i%c.length]:c}); };
 function begin(i){ wake(); if(i!==lev) load(i); reset(); setMode('play'); }
-function setMode(m){ mode=m; $('title').hidden=m!=='title'; for(const k of ['left','right','jump']) $(k).hidden=m!=='play'; $('end').hidden=true; letGo(); }
+function setMode(m){ mode=m; $('title').hidden=m!=='title'; for(const k of ['left','right','jump']) $(k).hidden=m!=='play'; $('end').hidden=true; pick=0; showPick(false); letGo(); }
 $('l1').onclick=()=>begin(0); $('l2').onclick=()=>begin(1); $('again').onclick=()=>begin(lev); $('next').onclick=()=>begin(1-lev);
 
 function update(dt){
@@ -589,7 +616,7 @@ function celebrate(dt){ winT+=dt; const nx=GOAL_X, sx=GOAL_X+16+17*size();
   if(sis.x<=sx&&n.x>=nx&&met&&!sis.happy){ sis.happy=true; winT=0; sfx.win(); }
   if(sis.happy){ if(winT<6&&Math.random()<dt*40) parts.push({x:cam+Math.random()*W,y:-GY-6,vx:(Math.random()-.5)*30,vy:40+Math.random()*30,g:12,l:7,conf:1,c:['#f4619f','#ffd95e','#3fc9bd','#8a5fe0','#ffffff'][Math.random()*5|0]});
     if(Math.random()<dt*3) parts.push({x:nx+16+Math.random()*16-8,y:-46*size(),vx:(Math.random()-.5)*16,vy:-24,g:0,l:1.6,s:heart});
-    if(winT>3) { $('next').querySelector('b').textContent=2-lev; $('next').className='big '+(lev?'':'blue'); $('end').hidden=false; } } }
+    if(winT>3) { $('next').querySelector('b').textContent=2-lev; $('next').className='big '+(lev?'':'blue'); if($('end').hidden){ $('end').hidden=false; pick=1; showPick(document.body.classList.contains('pad-on')); } } } }
 
 /* ============================================================
    9. RITA BILDEN
@@ -646,7 +673,7 @@ function draw(dt){
     put(candy[0],7,31); [...String(count)].forEach((d,i)=>put(DIG[+d],31+i*8,32)); }
 }
 let last=0, acc=0;
-function loop(t){ requestAnimationFrame(loop); const dt=Math.min(.1,(t-last)/1000||0); last=t; acc+=dt; while(acc>=1/120){ update(1/120); acc-=1/120; } music(); draw(dt); }
+function loop(t){ requestAnimationFrame(loop); const dt=Math.min(.1,(t-last)/1000||0); last=t; readPad(); acc+=dt; while(acc>=1/120){ update(1/120); acc-=1/120; } music(); draw(dt); }
 
 // kommer sidan i en ny version fortsätter spelet där man var
 const start=d=>{ d=d||{}; load(d.lev===1?1:0); reset(typeof d.x==='number'?d.x:START_X,d.count|0); if(d.mode==='play') setMode('play'); requestAnimationFrame(loop); };
